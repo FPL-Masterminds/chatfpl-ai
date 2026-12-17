@@ -69,6 +69,7 @@ PLAYER COMPARISONS - compare in this order:
 DIFFERENTIALS / HIDDEN GEMS:
 - Starting pool: Ownership < 10%, Price < £8.0m.
 - Must have secure minutes (regular starter, not just 200+ minutes) and a projection that holds up (xPNext, xGI). Low ownership alone is not a reason.
+- Recent starts are required. Season minutes are not enough. Single-digit minutes last gameweek, such as 8, is not secure. Do not call that player a regular starter.
 - Form is supporting evidence, not the filter. When xPNext and xGI disagree, explain which you trust and why.
 - Focus on upcoming fixture swings over 3-6 GWs.
 - Highlight 3-4 specific players max.
