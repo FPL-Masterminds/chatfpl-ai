@@ -112,6 +112,36 @@ test("a used bench boost is named and cannot be recommended again this half", ()
   assert.match(block, /Already used this half: Bench Boost \(GW13\)/);
   assert.match(block, /Do not recommend playing a used chip again this half/);
   assert.doesNotMatch(block, /Available this half:.*bboost/);
+  assert.doesNotMatch(block, /Second-half chip rules are now in force/);
+});
+
+test("second-half chip rules turn on at GW20 and stay off through GW19", () => {
+  const throughGw19 = formatDecisionContextBlock({
+    message: "Should I bench boost this week?",
+    planningEventId: 19,
+    unlimitedTransfers: false,
+    source: null,
+  });
+  assert.doesNotMatch(throughGw19, /Second-half chip rules are now in force/);
+
+  const fromGw20 = formatDecisionContextBlock({
+    message: "When should I use my chips?",
+    planningEventId: 20,
+    unlimitedTransfers: false,
+    source: null,
+  });
+  assert.match(fromGw20, /Second-half chip rules are now in force \(GW20-38\)/);
+  assert.match(fromGw20, /play Wildcard first, then Bench Boost/);
+  assert.match(fromGw20, /severe blank or a concentrated double/);
+  assert.match(fromGw20, /double gameweek or an elite home fixture/);
+
+  const statLookup = formatDecisionContextBlock({
+    message: "How many goals has Haaland scored?",
+    planningEventId: 22,
+    unlimitedTransfers: false,
+    source: null,
+  });
+  assert.doesNotMatch(statLookup, /Second-half chip rules are now in force/);
 });
 
 test("a buy question about an owned player must open with hold", () => {

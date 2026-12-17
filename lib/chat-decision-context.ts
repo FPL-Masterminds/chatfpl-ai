@@ -142,6 +142,19 @@ function chipWindowLine(
   return `First-half chips expire at the GW19 deadline (${left} gameweeks left). Available this half: ${current.chipsStillAvailableSummary}. ${used}`;
 }
 
+/** Turns on by itself once the planning gameweek is 20 or later. No prompt edit required. */
+function secondHalfChipRules(planningEventId: number): string {
+  if (planningEventId < 20) return "";
+  return [
+    "Second-half chip rules are now in force (GW20-38). First-half chips expired at the GW19 deadline and do not carry over. Use these rules whenever you advise on a chip.",
+    "Wildcard: for fixture rescheduling or a late-season role change that needs a reshape. Never after one bad week.",
+    "Bench Boost: only when the bench is naturally playable. If Wildcard is also still available, play Wildcard first, then Bench Boost while that squad can still field 15. Do not build an expensive bench just for the chip.",
+    "Free Hit: for a severe blank or a concentrated double, when a one-week squad clearly beats the real one.",
+    "Triple Captain: a premium on a double gameweek or an elite home fixture, with high minutes confidence. Take that opportunity when it appears rather than saving it into a corner.",
+    "Do not recommend a chip that is already used this half.",
+  ].join(" ");
+}
+
 function ownedNamedInQuestion(message: string, webNames: string[]): string[] {
   const lower = message.toLowerCase();
   return webNames.filter((webName) => {
@@ -210,6 +223,11 @@ export function formatDecisionContextBlock(input: {
     lines.push(`Rank trend: ${formatRankTrend(input.source.history)}`);
     lines.push(`Recent hits: ${formatRecentHits(input.source.history, input.planningEventId)}`);
     lines.push(chipWindowLine(input.source.playedChips, input.planningEventId));
+  }
+
+  if (!isStatLookup(input.message)) {
+    const halfRules = secondHalfChipRules(input.planningEventId);
+    if (halfRules) lines.push(halfRules);
   }
 
   const squadNames = input.squadWebNames ?? [];
