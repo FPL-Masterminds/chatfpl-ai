@@ -2,7 +2,7 @@
 
 Working plan for the card-up-front free month. One step at a time. Do not start the next step until the current step has been checked on the dev site and John says to continue.
 
-Nothing in this plan goes onto https://www.chatfpl.ai until step 12. Until then the work lives on the local dev server, behind a flag that production does not turn on.
+Nothing in this plan changes customers on https://www.chatfpl.ai until step 12. Owner-only pages, the same kind as https://www.chatfpl.ai/devlandingpage, can be pushed earlier. The customer signup change waits for one normal merge.
 
 ## 1. What we are changing
 
@@ -107,16 +107,15 @@ Chat access for a new-style account requires Stripe status `trialing` or `active
 
 ## 6. Dev until production
 
-Production deploys from `main` to https://www.chatfpl.ai. These steps do not merge to `main` and do not flip the flag in the Vercel production environment.
+"Dev" here means the same thing as https://www.chatfpl.ai/devlandingpage and https://www.chatfpl.ai/devchat. A page in this app, gated to johnmcdermott1979@gmail.com, not linked in the public menu. The signups table will be one of those pages. Pushing it is the same as pushing any other dev page. Customers never see it.
 
-- Flag name: `CARD_TRIAL_ENABLED`.
-- Unset or `0`: today's behaviour. Signup still creates Free / 20. Checkout still charges immediately. Public copy stays as it is.
-- `1`: the new flow. Set this only in local `.env.local` for the dev server. Do not set it on the Vercel production project.
-- Owner preview of the signups table: https://www.chatfpl.ai is not where we look. Local is `http://localhost:3456/devadmin/signups`, gated to johnmcdermott1979@gmail.com, same idea as `/devchat`. It is not linked from the public header or footer.
-- Stripe calls from the dev server use a test secret key (`sk_test_...`) and test price ids. The live webhook on https://www.chatfpl.ai is not edited.
-- Database for tests is a Neon branch or another non-production database. If `DATABASE_URL` in `.env.local` is the production database, stop. Do not create trial users there.
+The customer change (card required, 100 messages, charge on day 31) is not a separate site. It is the real signup, the real chat counter, and the real Stripe webhook. That stays off https://www.chatfpl.ai until step 12. The code keeps today's behaviour unless a constant in the repo, `CARD_TRIAL_ENABLED`, is turned on. John does not set an environment variable for this. The production step turns that constant on in the same commit that ships.
 
-Step 12 is the only step that turns this on for real customers.
+The Neon branch `card-trial-dev` is a private copy of the database for test signups. https://www.chatfpl.ai stays on the `main` database. The copy is never the production database. When the work is finished the copy can be deleted. Local http://localhost:3456 is pointed at the copy so a test signup cannot land in the live user list. The live site was not pointed at it.
+
+Stripe on the local machine is already test mode. Test checkouts cannot charge a real card. The live Stripe keys on Vercel are left alone until step 12, and even then they stay the same keys. The new code just adds a 30 day trial to checkout.
+
+Step 12 is one merge to `main`. Vercel deploys it the way every other push deploys. Production keeps its database and its Stripe account. The only database change is a new `last_login_at` column.
 
 ## 7. Numbered steps
 
@@ -290,9 +289,9 @@ Fix whatever that pass shows. Then stop.
 
 Not part of the earlier steps. When John says the dev pass is good:
 
-1. Merge to `main`.
-2. Run the migration on the production database (`last_login_at` only).
-3. Add the Stripe live prices' trial behaviour by deploying the flag. Set `CARD_TRIAL_ENABLED=1` in Vercel production.
+1. Turn `CARD_TRIAL_ENABLED` on in code and merge to `main`. No new Vercel environment variable.
+2. Run the migration on the production database (`last_login_at` only). The app keeps using the production database.
+3. Vercel deploys that merge the usual way. Live Stripe keys stay as they are. Checkout gains the 30 day trial.
 4. Confirm the live webhook still points at https://www.chatfpl.ai/api/stripe/webhook and that the new events are the ones the handler already accepts (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`). No new endpoint.
 5. Move the signups table from `/devadmin/signups` to an owner URL John can open on https://www.chatfpl.ai without a public link. Same email gate.
 6. Watch the first real trial in the table: Stripe Yes, revenue £0.00, First charge about 30 days out, limit 100.
