@@ -345,6 +345,19 @@ Not edited in this planning step.
 - `components/pricing-slider.tsx` and the hero components in section 8
 - New `app/devadmin/signups/page.tsx` and `app/api/devadmin/signups/route.ts`
 
+## Step 1 result
+
+Checked 17 Dec 2026.
+
+- Local `.env.local` was pointed at the production Neon branch `main` (endpoint `ep-misty-wave-ahrmctsj`, database `chatfpl`, project `chatfpl-ai`).
+- Created Neon branch `card-trial-dev` (`br-polished-math-ahjzklqx`) as a copy of `main`. Local `DATABASE_URL` now uses endpoint `ep-dark-cake-ahjthzyj`. A query from this machine reached that branch. The previous production URL is only in `.env.local.production-db`, which git ignores.
+- The dev server that was still running on port 3456 was stopped, because it had loaded the production database. It was started again so http://localhost:3456 uses the branch.
+- Local Stripe secret is test mode (`sk_test_`). A local checkout cannot create a live charge.
+- `CARD_TRIAL_ENABLED` is not set in `.env.local` and is not in the Vercel project `v0-chat-fpl-ai`.
+- Local env has `STRIPE_PRICE_ID_PREMIUM` and does not have `STRIPE_PRICE_ID_ELITE`. That does not block this step. Step 5 needs a test-mode Elite price before an Elite checkout.
+
+Production data was not written to. Live Stripe was not called.
+
 ## 10. Locked defaults
 
 These are the choices this plan will follow unless John changes them before step 2.
