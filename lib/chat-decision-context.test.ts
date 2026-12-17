@@ -128,6 +128,29 @@ test("a buy question about an owned player must open with hold", () => {
   assert.match(block, /Do not open with a buy/);
 });
 
+test("a captain question can only armband owned players", () => {
+  const block = formatDecisionContextBlock({
+    message: "Who should I captain this week?",
+    planningEventId: 16,
+    unlimitedTransfers: false,
+    source: null,
+    squadWebNames: ["Haaland", "Wirtz", "N.Jackson"],
+  });
+  assert.match(block, /Captain and vice-captain must both be web_names from that squad list/);
+  assert.match(block, /Do not name anyone outside the list as captain/);
+});
+
+test("a transfer question does not add the captain ownership line", () => {
+  const block = formatDecisionContextBlock({
+    message: "Should I roll my free transfer?",
+    planningEventId: 16,
+    unlimitedTransfers: false,
+    source: null,
+    squadWebNames: ["Haaland", "Wirtz"],
+  });
+  assert.doesNotMatch(block, /Captain and vice-captain must both be/);
+});
+
 test("an outsider is not described as a possible squad injury", () => {
   const block = formatDecisionContextBlock({
     message: "Is it time to wildcard? I've got two injuries and my fixtures turn.",

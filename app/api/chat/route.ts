@@ -898,6 +898,7 @@ PERSONALITY RULES:
 - Do NOT pick #1 captain solely because xPNext is highest. xPNext closely tracks recent form (often identical to Form in these rows).
 - Default #1 captain: a FWD or MID with strong season xGI, penalties or set pieces where relevant, secure minutes, and a good fixture.
 - A DEF with top xPNext on a short streak is NOT a default captain. Name a DEF first only with penalties, set pieces, or a clear structural reason.
+- If a squad list is present, the captain and the vice-captain must both be on it. Do not offer an unowned player as an armband option.
 - Do not add a "Risk mode assumed..." footer line.
 
 `

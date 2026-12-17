@@ -212,8 +212,14 @@ export function formatDecisionContextBlock(input: {
     lines.push(chipWindowLine(input.source.playedChips, input.planningEventId));
   }
 
-  const ownership = squadOwnershipLine(input.message, input.squadWebNames ?? []);
+  const squadNames = input.squadWebNames ?? [];
+  const ownership = squadOwnershipLine(input.message, squadNames);
   if (ownership) lines.push(ownership);
+  if (squadNames.length && types.includes("captaincy")) {
+    lines.push(
+      "Captain and vice-captain must both be web_names from that squad list. Do not name anyone outside the list as captain, vice-captain, or a captain alternative.",
+    );
+  }
 
   lines.push(
     "Apply the matching playbook from your instructions. Do not list the playbook steps in your answer. Do not add a risk-mode footer.",
