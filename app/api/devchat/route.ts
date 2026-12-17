@@ -36,6 +36,8 @@ import {
 import { getChatModelProfile } from "@/lib/chat-model-profile";
 import { buildFplTeamContext } from "@/lib/chat-fpl-team-context";
 import { formatDecisionContextBlock, type FplDecisionSource } from "@/lib/chat-decision-context";
+import { formatSquadOwnershipGuard } from "@/lib/chat-squad-sell-guard";
+import { enforceSquadOwnershipOnAnswer } from "@/lib/chat-squad-response-guard";
 import { isConversationalMessage } from "@/lib/chat-conversational";
 import {
   filterUpcomingFixtures,
@@ -138,6 +140,9 @@ export async function POST(request: Request) {
     let decisionSource: FplDecisionSource | null = null;
     let planningEventId = 1;
     let unlimitedTransfers = false;
+    let squadWebNames: string[] = [];
+    let squadElementIds: number[] = [];
+    let ownershipPlayers: ChatPlayerRow[] = [];
 
     const [redditContext] = await Promise.all([
       getRedditContext(),
@@ -186,9 +191,9 @@ export async function POST(request: Request) {
                 position: position?.singular_name_short,
               };
             }) || [];
+            ownershipPlayers = allPlayers;
 
             let userTeamContext = "";
-            let squadElementIds: number[] = [];
             if (user.fpl_team_id) {
               try {
                 const teamCtx = await buildFplTeamContext(
@@ -200,6 +205,7 @@ export async function POST(request: Request) {
                 );
                 userTeamContext = teamCtx.context;
                 squadElementIds = teamCtx.squadElementIds;
+                squadWebNames = teamCtx.squadWebNames;
                 decisionSource = teamCtx.decisionSource;
               } catch {
                 // silent fail
@@ -533,11 +539,19 @@ Do NOT invent a generic squad. Do NOT answer with "the average FPL manager would
       planningEventId,
       unlimitedTransfers,
       source: decisionSource,
+      squadWebNames,
     });
 
+    const ownershipGuard =
+      squadWebNames.length > 0
+        ? formatSquadOwnershipGuard(squadWebNames, squadElementIds, ownershipPlayers, true)
+        : "";
+
+    const decisionBlock = [ownershipGuard, decisionContext].filter(Boolean).join("\n\n");
+
     const enhancedMessage = combinedContext
-      ? `${combinedContext}\n\n${formattingInstructions}${noTeamIdNotice}${decisionContext ? `\n\n${decisionContext}` : ""}\n---\n\nUser Question: ${message}`
-      : `${formattingInstructions}${noTeamIdNotice}${decisionContext ? `\n\n${decisionContext}` : ""}\n---\n\nUser Question: ${message}`;
+      ? `${combinedContext}\n\n${formattingInstructions}${noTeamIdNotice}${decisionBlock ? `\n\n${decisionBlock}` : ""}\n---\n\nUser Question: ${message}`
+      : `${formattingInstructions}${noTeamIdNotice}${decisionBlock ? `\n\n${decisionBlock}` : ""}\n---\n\nUser Question: ${message}`;
 
     // ── Dify API call ─────────────────────────────────────────────────────────
     const difyDevApiKey = process.env.DIFY_DEV_API_KEY?.trim();
@@ -645,11 +659,15 @@ Do NOT invent a generic squad. Do NOT answer with "the average FPL manager would
       data: { conversation_id: conversation.id, role: "user", content: message },
     });
 
-    const fixedAnswer = normalizeAssistantChatFormatting(
-      stripInvalidMarkdownImages(
-        fixAssistantMarkdownPlayerPhotos(difyData.answer, photoRowsForFix),
+    const fixedAnswer = enforceSquadOwnershipOnAnswer(
+      normalizeAssistantChatFormatting(
+        stripInvalidMarkdownImages(
+          fixAssistantMarkdownPlayerPhotos(difyData.answer, photoRowsForFix),
+        ),
+        chatModelProfile,
       ),
-      chatModelProfile,
+      squadWebNames,
+      ownershipPlayers,
     );
 
     const totalTokens =

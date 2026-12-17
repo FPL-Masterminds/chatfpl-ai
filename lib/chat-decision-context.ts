@@ -142,12 +142,39 @@ function chipWindowLine(
   return `First-half chips expire at the GW19 deadline (${left} gameweeks left). Available this half: ${current.chipsStillAvailableSummary}. ${used}`;
 }
 
+function ownedNamedInQuestion(message: string, webNames: string[]): string[] {
+  const lower = message.toLowerCase();
+  return webNames.filter((webName) => {
+    const keys = webName
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter((part) => part.length >= 5);
+    return keys.some((key) => lower.includes(key));
+  });
+}
+
+function squadOwnershipLine(message: string, webNames: string[]): string {
+  if (!webNames.length) return "";
+  const named = ownedNamedInQuestion(message, webNames);
+  const lines = [
+    `Squad ownership: the user owns only these web_names: ${webNames.join(", ")}.`,
+    'Anyone not in that list is not in the squad. Do not call them a squad injury, a team problem, or a sell. Do not write "if they are in your squad".',
+  ];
+  if (named.length) {
+    lines.push(
+      `This question names an owned player: ${named.join(", ")}. The first sentence must say the user already owns them. Do not open with a buy.`,
+    );
+  }
+  return lines.join(" ");
+}
+
 export function formatDecisionContextBlock(input: {
   message: string;
   conversational?: boolean;
   planningEventId: number;
   unlimitedTransfers: boolean;
   source: FplDecisionSource | null;
+  squadWebNames?: string[];
 }): string {
   const types = detectDecisionQuestionTypes(input.message, input.conversational);
   if (types.length === 1 && types[0] === "casual") return "";
@@ -184,6 +211,9 @@ export function formatDecisionContextBlock(input: {
     lines.push(`Recent hits: ${formatRecentHits(input.source.history, input.planningEventId)}`);
     lines.push(chipWindowLine(input.source.playedChips, input.planningEventId));
   }
+
+  const ownership = squadOwnershipLine(input.message, input.squadWebNames ?? []);
+  if (ownership) lines.push(ownership);
 
   lines.push(
     "Apply the matching playbook from your instructions. Do not list the playbook steps in your answer. Do not add a risk-mode footer.",

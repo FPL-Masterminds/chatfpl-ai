@@ -114,6 +114,33 @@ test("a used bench boost is named and cannot be recommended again this half", ()
   assert.doesNotMatch(block, /Available this half:.*bboost/);
 });
 
+test("a buy question about an owned player must open with hold", () => {
+  const block = formatDecisionContextBlock({
+    message: "Should I buy Nicolas Jackson?",
+    planningEventId: 16,
+    unlimitedTransfers: false,
+    source: null,
+    squadWebNames: ["Haaland", "N.Jackson", "Wirtz"],
+  });
+  assert.match(block, /owns only these web_names: Haaland, N\.Jackson, Wirtz/);
+  assert.match(block, /This question names an owned player: N\.Jackson/);
+  assert.match(block, /first sentence must say the user already owns them/);
+  assert.match(block, /Do not open with a buy/);
+});
+
+test("an outsider is not described as a possible squad injury", () => {
+  const block = formatDecisionContextBlock({
+    message: "Is it time to wildcard? I've got two injuries and my fixtures turn.",
+    planningEventId: 16,
+    unlimitedTransfers: false,
+    source: null,
+    squadWebNames: ["Haaland", "Calvert-Lewin", "Van Hecke"],
+  });
+  assert.match(block, /Anyone not in that list is not in the squad/);
+  assert.match(block, /Do not write "if they are in your squad"/);
+  assert.doesNotMatch(block, /This question names an owned player/);
+});
+
 test("recent hits only include the last five gameweeks", () => {
   const text = formatRecentHits(
     [row(2, 2, 4), row(8, 2, 4), row(9, 1, 0)],
