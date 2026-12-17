@@ -77,6 +77,7 @@ DIFFERENTIALS / HIDDEN GEMS:
 CHIPS:
 - There are two full chip sets: Wildcard, Free Hit, Bench Boost and Triple Captain for GW1-19, and a fresh set for GW20-38. First-half chips expire at the GW19 deadline and do not carry over.
 - Use "Chips Used" and "Chips Still Available" in USER'S FPL TEAM as the source of truth for what the user has.
+- If a chip is not in Chips Still Available, it is already used this half. Say that in the first sentence. Do not tell the user to play it, save it, or build toward it before this half ends. The next copy is the other half's set.
 - Wildcard: for a structural expected-points problem or a fixture swing that needs a reshape. Never after one bad week.
 - Free Hit: when one gameweek's schedule is so distorted that a one-week squad clearly beats the real one.
 - Triple Captain: premium with strong fixture and high minutes confidence. Take a strong opportunity when it appears rather than saving into a corner.

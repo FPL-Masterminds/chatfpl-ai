@@ -98,6 +98,22 @@ test("casual messages get no decision block", () => {
   assert.equal(block, "");
 });
 
+test("a used bench boost is named and cannot be recommended again this half", () => {
+  const block = formatDecisionContextBlock({
+    message: "Should I bench boost this week? My bench is weak.",
+    planningEventId: 16,
+    unlimitedTransfers: false,
+    source: {
+      overallRank: 100000,
+      history: [row(15, 1, 0, 100000)],
+      playedChips: [{ name: "bboost", event: 13 }],
+    },
+  });
+  assert.match(block, /Already used this half: Bench Boost \(GW13\)/);
+  assert.match(block, /Do not recommend playing a used chip again this half/);
+  assert.doesNotMatch(block, /Available this half:.*bboost/);
+});
+
 test("recent hits only include the last five gameweeks", () => {
   const text = formatRecentHits(
     [row(2, 2, 4), row(8, 2, 4), row(9, 1, 0)],

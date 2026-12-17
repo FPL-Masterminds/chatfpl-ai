@@ -21,6 +21,12 @@ export type FplDecisionSource = {
 
 const FT_CAP = 5;
 const CHIP_PRESERVES_FT = new Set(["wildcard", "freehit"]);
+const CHIP_NAMES: Record<string, string> = {
+  wildcard: "Wildcard",
+  freehit: "Free Hit",
+  bboost: "Bench Boost",
+  "3xc": "Triple Captain",
+};
 
 /**
  * Free transfers available for the next deadline.
@@ -104,18 +110,36 @@ export function formatRecentHits(history: FplHistoryGw[], planningEventId: numbe
   return hits.map((row) => `-${row.eventTransfersCost} in GW${row.event}`).join("; ");
 }
 
+function usedChipsThisHalf(
+  playedChips: { name: string; event: number }[],
+  planningEventId: number,
+): string {
+  const secondHalf = planningEventId >= 20;
+  const start = secondHalf ? 20 : 1;
+  const end = secondHalf ? 38 : 19;
+  const used = playedChips
+    .filter((chip) => chip.name && chip.event >= start && chip.event <= end)
+    .sort((a, b) => a.event - b.event);
+  if (!used.length) return "Already used this half: none.";
+  const names = used
+    .map((chip) => `${CHIP_NAMES[chip.name] ?? chip.name} (GW${chip.event})`)
+    .join(", ");
+  return `Already used this half: ${names}. Do not recommend playing a used chip again this half. The next copy is the other half's set.`;
+}
+
 function chipWindowLine(
   playedChips: { name: string; event: number }[],
   planningEventId: number,
 ): string {
+  const used = usedChipsThisHalf(playedChips, planningEventId);
   if (planningEventId >= 20) {
     const second = formatFplChipContextForChat(playedChips, planningEventId);
-    return `First-half chips have expired. Second-half set is active. Available now: ${second.chipsStillAvailableSummary}.`;
+    return `First-half chips have expired. Second-half set is active. Available now: ${second.chipsStillAvailableSummary}. ${used}`;
   }
 
   const left = Math.max(0, 19 - planningEventId + 1);
   const current = formatFplChipContextForChat(playedChips, planningEventId);
-  return `First-half chips expire at the GW19 deadline (${left} gameweeks left). Available this half: ${current.chipsStillAvailableSummary}.`;
+  return `First-half chips expire at the GW19 deadline (${left} gameweeks left). Available this half: ${current.chipsStillAvailableSummary}. ${used}`;
 }
 
 export function formatDecisionContextBlock(input: {
