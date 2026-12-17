@@ -78,6 +78,7 @@ import {
 } from "@/lib/chat-abuse-handling";
 import { getTransferReplacementFactsForChat } from "@/lib/chat-transfer-envelope";
 import { formatSquadOwnershipGuard } from "@/lib/chat-squad-sell-guard";
+import { formatDecisionContextBlock, type FplDecisionSource } from "@/lib/chat-decision-context";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
@@ -260,6 +261,9 @@ export async function POST(request: Request) {
     let squadElementIds: number[] = [];
     let squadWebNames: string[] = [];
     let defconFactsContext = "";
+    let decisionSource: FplDecisionSource | null = null;
+    let planningEventId = 1;
+    let unlimitedTransfers = false;
     try {
       // Fetch both bootstrap data and fixtures
       const [fplResponse, fixturesResponse] = await Promise.all([
@@ -287,9 +291,10 @@ export async function POST(request: Request) {
         const currentGW = gwContext.currentGwId;
         const planningGwId = gwContext.planningGwId;
         const adviceGwId = parseAdviceGameweekFromMessage(message, planningGwId);
-        const transferWindowContext = formatTransferWindowContext(
-          getTransferWindowStatus(events),
-        );
+        const transferStatus = getTransferWindowStatus(events);
+        unlimitedTransfers = transferStatus.unlimitedTransfersActive;
+        planningEventId = transferStatus.transferPlanningGameweek?.id ?? planningGwId;
+        const transferWindowContext = formatTransferWindowContext(transferStatus);
         
         // Get ALL players first
         allPlayers = fplData.elements?.map((p: any) => {
@@ -322,6 +327,7 @@ export async function POST(request: Request) {
           userTeamContext = teamCtx.context;
           squadElementIds = teamCtx.squadElementIds;
           squadWebNames = teamCtx.squadWebNames;
+          decisionSource = teamCtx.decisionSource;
           if (resolvedFplTeam.persistTeamId && teamCtx.context) {
             await persistFplTeamIdForUser(user.id, resolvedFplTeam.persistTeamId);
           }
@@ -438,12 +444,19 @@ export async function POST(request: Request) {
           filterNote = `Team stack mode: top outfield picks per club by xPNext (${filteredPlayers.length} players)`;
         }
         else if (messageLower.includes('captain')) {
-          // Captain picks: High points, good form, playing regularly
           filteredPlayers = allPlayers
             .filter(p => p.rawData.total_points > 30 && parseFloat(p.rawData.form) > 4.0)
-            .sort((a, b) => b.rawData.total_points - a.rawData.total_points)
+            .sort((a, b) => {
+              const xgiA = parseFloat(String(a.rawData.expected_goal_involvements ?? "0"));
+              const xgiB = parseFloat(String(b.rawData.expected_goal_involvements ?? "0"));
+              if (xgiB !== xgiA) return xgiB - xgiA;
+              return (
+                parseFloat(String(b.rawData.ep_next ?? "0")) -
+                parseFloat(String(a.rawData.ep_next ?? "0"))
+              );
+            })
             .slice(0, 120);
-          filterNote = `Showing top captaincy options based on points and form`;
+          filterNote = "Showing captaincy-relevant players (use xGI and attacking threat, not xPNext alone)";
         }
         else if (messageLower.includes('transfer') || messageLower.includes('who to get') || messageLower.includes('who should i bring in')) {
           // Transfer targets: Good form, decent points, available
@@ -668,7 +681,7 @@ ${fplData.teams?.map((t: any) => `${t.name} (${t.short_name})`).join(", ")}
 FIELD EXPLANATIONS:
 - GWpts = Points scored THIS gameweek only (live). 0 often means the player's fixture has not started yet - check CURRENT GW FIXTURE STATUS before criticising.
 ${formFieldChatExplanation(formSampleGws)}
-- xPNext = Expected points for the ADVICE/PLANNING gameweek (Gameweek ${adviceGwId}, FPL's official prediction) — always use this for forward-looking captaincy and transfer recommendations. CRITICAL: if xPNext is 0.0 for a player, it means their club has a BLANK GAMEWEEK and they will score 0 points that week — do NOT recommend them for captaincy or transfer in regardless of their form or ownership.
+- xPNext = Expected points for the ADVICE/PLANNING gameweek (Gameweek ${adviceGwId}, FPL's official prediction). It leans heavily on recent form. Do not treat the highest xPNext as the automatic captain. If xPNext is 0.0, that club has a blank gameweek and the player scores 0. Do not recommend them as captain or a transfer in.
 - xPThis = Expected points for the CURRENT gameweek (FPL's official prediction). IMPORTANT: once a gameweek has concluded, the FPL API resets this field to 0.0 — that value simply means the gameweek is over or the player had no remaining fixture that round. A value of 0.0 does NOT mean the player performed poorly, had a blank, or was injured. Never interpret xPThis=0.0 as negative; always rely on xPNext for upcoming gameweek predictions.
 - TI_GW = Transfers IN this gameweek (shows trending players)
 - TO_GW = Transfers OUT this gameweek (shows who managers are selling)
@@ -880,9 +893,29 @@ PERSONALITY RULES:
                 );
                 const squadBlock = squadOwnershipGuard ? `${squadOwnershipGuard}\n\n` : "";
 
+                const captaincyDataGuard = modelUserMessage.toLowerCase().includes("captain")
+                  ? `CAPTAINCY DATA GUARD (MANDATORY for this question):
+- Do NOT pick #1 captain solely because xPNext is highest. xPNext closely tracks recent form (often identical to Form in these rows).
+- Default #1 captain: a FWD or MID with strong season xGI, penalties or set pieces where relevant, secure minutes, and a good fixture.
+- A DEF with top xPNext on a short streak is NOT a default captain. Name a DEF first only with penalties, set pieces, or a clear structural reason.
+- Do not add a "Risk mode assumed..." footer line.
+
+`
+                  : "";
+
+                const decisionContext = formatDecisionContextBlock({
+                  message: modelUserMessage,
+                  conversational: isConversationalMessage(modelUserMessage),
+                  planningEventId,
+                  unlimitedTransfers,
+                  source: decisionSource,
+                  squadWebNames,
+                });
+                const decisionBlock = [captaincyDataGuard, decisionContext].filter(Boolean).join("\n");
+
                 const enhancedMessage = combinedContext
-                  ? `${combinedContext}\n\n${squadBlock}${defconBlock}${transferBlock}${redditInstruction}${formattingInstructions}${noTeamIdNotice}${pastedSquadNotice}${abuseNotice}${teamIdChatNotice}\n---\n\nUser Question: ${modelUserMessage}`
-                  : `${squadBlock}${defconBlock}${transferBlock}${formattingInstructions}${noTeamIdNotice}${pastedSquadNotice}${abuseNotice}${teamIdChatNotice}\n---\n\nUser Question: ${modelUserMessage}`;
+                  ? `${combinedContext}\n\n${squadBlock}${defconBlock}${transferBlock}${redditInstruction}${formattingInstructions}${noTeamIdNotice}${pastedSquadNotice}${abuseNotice}${teamIdChatNotice}${decisionBlock ? `${decisionBlock}\n\n` : ""}\n---\n\nUser Question: ${modelUserMessage}`
+                  : `${squadBlock}${defconBlock}${transferBlock}${formattingInstructions}${noTeamIdNotice}${pastedSquadNotice}${abuseNotice}${teamIdChatNotice}${decisionBlock ? `${decisionBlock}\n\n` : ""}\n---\n\nUser Question: ${modelUserMessage}`;
 
     console.log('=== DIFY PAYLOAD DEBUG ===');
     console.log('Enhanced message length:', enhancedMessage.length);

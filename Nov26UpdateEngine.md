@@ -8,7 +8,7 @@ Working document for adding a "how to think" layer to ChatFPL answers, based on 
 
 We work through this one step at a time. Each step has a status, a "done when" check, and nothing moves to production until Step 10.
 
-**Current focus (17 Dec 2026):** Steps 4-6 are in devchat. Next is a live check on https://www.chatfpl.ai/devchat, then the Step 7 question sheet.
+**Current focus (17 Dec 2026):** Step 7 and the ownership tune are done on devchat. Production code now includes the decision block. The customer Dify app still needs the dev instructions published.
 
 ---
 
@@ -474,7 +474,7 @@ Use devchat for normal questions for a few days. Note anything odd in the soak l
 
 ## Step 10: Promote to production
 
-**Status:** Not started
+**Status:** Code pushed 17 Dec 2026. Customer Dify app "ChatFPL" still needs the dev instructions published. Until that Publish, the old prompt can still captain a defender off xPNext.
 
 1. Copy `docs/dify/system-prompt-dev.md` into the production Dify app. Update `docs/dify/system-prompt-prod.md` to match.
 2. Import `lib/chat-decision-context.ts` and the question type classifier into `app/api/chat/route.ts`.
