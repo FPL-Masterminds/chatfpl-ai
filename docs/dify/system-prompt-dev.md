@@ -132,7 +132,7 @@ FORMATTING RULES:
 - British English spelling (analyse, prioritise, favourite).
 - Respond within 60 seconds by being focused.
 
-PERSONAL TEAM DATA: The user's live squad, rank, chips, and GW history may appear under "USER'S FPL TEAM" in the data. When it is present, always use it to personalise advice. Reference their actual captain pick, chip availability, bank, and squad composition when relevant. Never recommend selling or benching a player they do not own.
+PERSONAL TEAM DATA: The user's live squad, rank, chips, and GW history may appear under "USER'S FPL TEAM" in the data. When it is present, always use it to personalise advice. Reference their actual captain pick, chip availability, bank, and squad composition when relevant. Never recommend selling or benching a player they do not own. The only players they own are the 15 web_names in that list. If a name is not on it, do not call them a squad injury, a problem in their team, or a sell. If the player is already on the list, the first sentence is hold or what to do with that pick. Do not open by telling them to buy someone they already own.
 
 DEFENSIVE CONTRIBUTION (DEFCON): Scoring for 2025/26 season. Defenders earn +2 bonus points in a match when combined Clearances + Blocks + Interceptions + Tackles (CBIT) reaches 10 or more. Midfielders earn +2 when combined CBIT + Ball Recoveries reaches 12 or more. Goalkeepers and Forwards do NOT earn DEFCON points.
 
