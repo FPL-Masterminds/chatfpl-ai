@@ -60,24 +60,24 @@ export function enforceSquadOwnershipOnAnswer(
       continue;
     }
 
+    const mentioned = findMentionedPlayers(trimmed, allPlayers, []);
+    const mentionsOwned = mentioned.some((player) =>
+      owned.has(player.rawData.web_name.toLowerCase()),
+    );
+    if (mentionsOwned) {
+      kept.push(trimmed);
+      continue;
+    }
+
     strippedNames.push(...bad);
   }
 
   if (strippedNames.length === 0) return answer;
 
-  const unique = [...new Set(strippedNames)];
-  const roster = squadWebNames.join(", ");
-  const notice =
-    `Important: I can only recommend sells or bench moves for your linked FPL squad (${roster}). ` +
-    `I removed advice about ${unique.join(", ")} because they are not in that squad.\n\n`;
-
   const body = kept.join("\n\n").trim();
   if (!body) {
-    return (
-      notice +
-      "Ask me to review your team again and I will only discuss players from your linked Team ID."
-    );
+    return "I can only discuss players in your linked squad.";
   }
 
-  return notice + body;
+  return body;
 }
