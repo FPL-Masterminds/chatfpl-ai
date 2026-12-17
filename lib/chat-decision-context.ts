@@ -1,0 +1,172 @@
+import { formatFplChipContextForChat } from "./fpl-chip-availability";
+import {
+  detectDecisionQuestionTypes,
+  inferRiskMode,
+  isStatLookup,
+  type DecisionQuestionType,
+} from "./chat-decision-intent";
+
+export type FplHistoryGw = {
+  event: number;
+  overallRank: number | null;
+  eventTransfers: number;
+  eventTransfersCost: number;
+};
+
+export type FplDecisionSource = {
+  overallRank: number | null;
+  history: FplHistoryGw[];
+  playedChips: { name: string; event: number }[];
+};
+
+const FT_CAP = 5;
+const CHIP_PRESERVES_FT = new Set(["wildcard", "freehit"]);
+
+/**
+ * Free transfers available for the next deadline.
+ * Start on 1. Each non-chip week: min(5, max(0, available - transfers made) + 1).
+ * Wildcard and Free Hit weeks carry the bank unchanged (no spend, no extra FT).
+ * Only gameweeks before planningEventId are counted.
+ */
+export function computeFreeTransfersAvailable(input: {
+  history: FplHistoryGw[];
+  chips: { name: string; event: number }[];
+  planningEventId: number;
+  unlimited: boolean;
+}): { available: number | null; label: string } {
+  if (input.unlimited) {
+    return {
+      available: null,
+      label: "unlimited until the Gameweek 1 deadline",
+    };
+  }
+
+  const rows = input.history
+    .filter((row) => row.event > 0 && row.event < input.planningEventId)
+    .sort((a, b) => a.event - b.event);
+
+  if (rows.length === 0 && input.planningEventId > 1) {
+    return {
+      available: null,
+      label: "unknown (no completed gameweeks in team history)",
+    };
+  }
+
+  const chipByEvent = new Map(input.chips.map((chip) => [chip.event, chip.name]));
+  let available = 1;
+  for (const row of rows) {
+    const chip = chipByEvent.get(row.event);
+    if (chip && CHIP_PRESERVES_FT.has(chip)) continue;
+    const made = Math.max(0, row.eventTransfers);
+    available = Math.min(FT_CAP, Math.max(0, available - made) + 1);
+  }
+
+  return {
+    available,
+    label: `${available} (bank cap ${FT_CAP})`,
+  };
+}
+
+export function formatRankTrend(history: FplHistoryGw[], take = 5): string {
+  const ranked = history
+    .filter((row) => row.overallRank != null && row.overallRank > 0)
+    .sort((a, b) => a.event - b.event)
+    .slice(-take);
+
+  if (ranked.length < 2) return "unknown";
+
+  const first = ranked[0];
+  const last = ranked[ranked.length - 1];
+  const start = first.overallRank as number;
+  const end = last.overallRank as number;
+  const delta = start - end;
+  const direction =
+    delta > 0
+      ? `improved ${delta.toLocaleString("en-GB")} places`
+      : delta < 0
+        ? `dropped ${Math.abs(delta).toLocaleString("en-GB")} places`
+        : "unchanged";
+
+  const path = ranked
+    .map((row) => `GW${row.event} ${row.overallRank?.toLocaleString("en-GB")}`)
+    .join(" -> ");
+
+  return `${path} (${direction} over ${ranked.length} gameweeks). Lower rank number is better.`;
+}
+
+export function formatRecentHits(history: FplHistoryGw[], planningEventId: number): string {
+  const recent = history
+    .filter((row) => row.event < planningEventId && row.event >= planningEventId - 5)
+    .sort((a, b) => a.event - b.event);
+
+  const hits = recent.filter((row) => row.eventTransfersCost > 0);
+  if (!hits.length) return "none in the last 5 gameweeks";
+  return hits.map((row) => `-${row.eventTransfersCost} in GW${row.event}`).join("; ");
+}
+
+function chipWindowLine(
+  playedChips: { name: string; event: number }[],
+  planningEventId: number,
+): string {
+  if (planningEventId >= 20) {
+    const second = formatFplChipContextForChat(playedChips, planningEventId);
+    return `First-half chips have expired. Second-half set is active. Available now: ${second.chipsStillAvailableSummary}.`;
+  }
+
+  const left = Math.max(0, 19 - planningEventId + 1);
+  const current = formatFplChipContextForChat(playedChips, planningEventId);
+  return `First-half chips expire at the GW19 deadline (${left} gameweeks left). Available this half: ${current.chipsStillAvailableSummary}.`;
+}
+
+export function formatDecisionContextBlock(input: {
+  message: string;
+  conversational?: boolean;
+  planningEventId: number;
+  unlimitedTransfers: boolean;
+  source: FplDecisionSource | null;
+}): string {
+  const types = detectDecisionQuestionTypes(input.message, input.conversational);
+  if (types.length === 1 && types[0] === "casual") return "";
+
+  const risk = inferRiskMode(input.message);
+  const lines = [
+    "DECISION CONTEXT:",
+    `Question type: ${types.join(", ")}`,
+    `Risk mode: ${risk.mode} (${risk.reason})`,
+  ];
+
+  if (isStatLookup(input.message)) {
+    lines.push("Answer length: short stat lookup. Do not run a transfer, captain, or chip playbook.");
+  }
+
+  if (!input.source) {
+    lines.push("Free transfers available: unknown (FPL Team ID not linked)");
+    lines.push("Rank trend: unknown");
+    lines.push("Recent hits: unknown");
+  } else {
+    const ft = computeFreeTransfersAvailable({
+      history: input.source.history,
+      chips: input.source.playedChips,
+      planningEventId: input.planningEventId,
+      unlimited: input.unlimitedTransfers,
+    });
+    lines.push(`Free transfers available: ${ft.label}`);
+    if (input.source.overallRank) {
+      lines.push(
+        `Overall rank now: ${input.source.overallRank.toLocaleString("en-GB")}`,
+      );
+    }
+    lines.push(`Rank trend: ${formatRankTrend(input.source.history)}`);
+    lines.push(`Recent hits: ${formatRecentHits(input.source.history, input.planningEventId)}`);
+    lines.push(chipWindowLine(input.source.playedChips, input.planningEventId));
+  }
+
+  lines.push(
+    "Apply the matching playbook from your instructions. Do not list the playbook steps in your answer. Do not add a risk-mode footer.",
+  );
+  return lines.join("\n");
+}
+
+export function questionTypesForTests(message: string, conversational = false): DecisionQuestionType[] {
+  return detectDecisionQuestionTypes(message, conversational);
+}

@@ -5,6 +5,7 @@ import {
   teamFixtureStateInGw,
 } from "@/lib/fpl-gw-live-status";
 import { formatFplChipContextForChat } from "@/lib/fpl-chip-availability";
+import type { FplDecisionSource, FplHistoryGw } from "@/lib/chat-decision-context";
 
 export type ResolvedFplTeamId = {
   teamId: number | null;
@@ -90,6 +91,7 @@ export type FplTeamContextResult = {
   context: string;
   squadElementIds: number[];
   squadWebNames: string[];
+  decisionSource: FplDecisionSource | null;
 };
 
 export async function buildFplTeamContext(
@@ -103,6 +105,7 @@ export async function buildFplTeamContext(
     context: "",
     squadElementIds: [],
     squadWebNames: [],
+    decisionSource: null,
   };
 
   try {
@@ -153,6 +156,26 @@ export async function buildFplTeamContext(
     const totalTransfers = entryData.last_deadline_total_transfers ?? "?";
 
     const playedChips: any[] = historyData?.chips || entryData?.chips || [];
+    const historyRows: FplHistoryGw[] = (historyData?.current ?? []).map((row: any) => ({
+      event: Number(row.event) || 0,
+      overallRank:
+        row.overall_rank == null || row.overall_rank === 0
+          ? null
+          : Number(row.overall_rank),
+      eventTransfers: Number(row.event_transfers) || 0,
+      eventTransfersCost: Number(row.event_transfers_cost) || 0,
+    }));
+    const decisionSource: FplDecisionSource = {
+      overallRank:
+        typeof entryData.summary_overall_rank === "number"
+          ? entryData.summary_overall_rank
+          : null,
+      history: historyRows,
+      playedChips: playedChips.map((chip: any) => ({
+        name: String(chip.name || ""),
+        event: Number(chip.event) || 0,
+      })),
+    };
     const chipText = formatFplChipContextForChat(
       playedChips.map((c: any) => ({ name: c.name, event: c.event })),
       currentGW,
@@ -232,7 +255,7 @@ ${squadSection}
 IMPORTANT: When the user asks about "my team", "my squad", "my captain", "my transfers", or anything personal, refer to the squad data above. Use their actual picks and stats to give personalised advice. Never recommend selling or replacing a player they do not own.
 `;
 
-    return { context, squadElementIds, squadWebNames };
+    return { context, squadElementIds, squadWebNames, decisionSource };
   } catch (err) {
     console.error("FPL team data fetch error:", err);
     return empty;

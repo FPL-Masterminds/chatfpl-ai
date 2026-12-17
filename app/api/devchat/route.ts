@@ -35,6 +35,8 @@ import {
 } from "@/lib/chat-message-format";
 import { getChatModelProfile } from "@/lib/chat-model-profile";
 import { buildFplTeamContext } from "@/lib/chat-fpl-team-context";
+import { formatDecisionContextBlock, type FplDecisionSource } from "@/lib/chat-decision-context";
+import { isConversationalMessage } from "@/lib/chat-conversational";
 import {
   filterUpcomingFixtures,
   formatAdviceGameweekNote,
@@ -133,6 +135,9 @@ export async function POST(request: Request) {
     // ── Fetch FPL data + Reddit context in parallel ──────────────────────────
     let fplContext = "";
     let photoRowsForFix: FplPhotoRow[] = [];
+    let decisionSource: FplDecisionSource | null = null;
+    let planningEventId = 1;
+    let unlimitedTransfers = false;
 
     const [redditContext] = await Promise.all([
       getRedditContext(),
@@ -161,9 +166,10 @@ export async function POST(request: Request) {
             const currentGW = gwContext.currentGwId;
             const planningGwId = gwContext.planningGwId;
             const adviceGwId = parseAdviceGameweekFromMessage(message, planningGwId);
-            const transferWindowContext = formatTransferWindowContext(
-              getTransferWindowStatus(events),
-            );
+            const transferStatus = getTransferWindowStatus(events);
+            unlimitedTransfers = transferStatus.unlimitedTransfersActive;
+            planningEventId = transferStatus.transferPlanningGameweek?.id ?? planningGwId;
+            const transferWindowContext = formatTransferWindowContext(transferStatus);
 
             const allPlayers = fplData.elements?.map((p: any) => {
               const team = fplData.teams?.find((t: any) => t.id === p.team);
@@ -194,6 +200,7 @@ export async function POST(request: Request) {
                 );
                 userTeamContext = teamCtx.context;
                 squadElementIds = teamCtx.squadElementIds;
+                decisionSource = teamCtx.decisionSource;
               } catch {
                 // silent fail
               }
@@ -520,9 +527,17 @@ Do NOT invent a generic squad. Do NOT answer with "the average FPL manager would
 `
         : "";
 
+    const decisionContext = formatDecisionContextBlock({
+      message,
+      conversational: isConversationalMessage(message),
+      planningEventId,
+      unlimitedTransfers,
+      source: decisionSource,
+    });
+
     const enhancedMessage = combinedContext
-      ? `${combinedContext}\n\n${formattingInstructions}${noTeamIdNotice}\n---\n\nUser Question: ${message}`
-      : `${formattingInstructions}${noTeamIdNotice}\n---\n\nUser Question: ${message}`;
+      ? `${combinedContext}\n\n${formattingInstructions}${noTeamIdNotice}${decisionContext ? `\n\n${decisionContext}` : ""}\n---\n\nUser Question: ${message}`
+      : `${formattingInstructions}${noTeamIdNotice}${decisionContext ? `\n\n${decisionContext}` : ""}\n---\n\nUser Question: ${message}`;
 
     // ── Dify API call ─────────────────────────────────────────────────────────
     const difyDevApiKey = process.env.DIFY_DEV_API_KEY?.trim();

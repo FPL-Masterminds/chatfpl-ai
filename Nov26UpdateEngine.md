@@ -8,7 +8,7 @@ Working document for adding a "how to think" layer to ChatFPL answers, based on 
 
 We work through this one step at a time. Each step has a status, a "done when" check, and nothing moves to production until Step 10.
 
-**Current focus (5 Nov 2026):** Step 2 + Step 3. Build the new dev system prompt in git, fix chip context + DEFCON text, paste into ChatFPL DEV, test on devchat. Early-promote the two bug fixes to production if tests pass.
+**Current focus (17 Dec 2026):** Steps 4-6 are in devchat. Next is a live check on https://www.chatfpl.ai/devchat, then the Step 7 question sheet.
 
 ---
 
@@ -329,7 +329,7 @@ Chips (GW20-38 set): all four available from GW20.
 
 ## Step 4: Add user context the frameworks need
 
-**Status:** Not started
+**Status:** Done in code (17 Dec 2026). Devchat only. Free transfers, rank trend, recent hits, chip window, and risk mode are in the DECISION CONTEXT block.
 
 Most of this is already fetched when a Team ID is linked (`entry`, `picks`, `history`). We add:
 
@@ -358,7 +358,7 @@ Output goes into a short **DECISION CONTEXT** block in the message (see Step 6).
 
 ## Step 5: Question type detection
 
-**Status:** Not started
+**Status:** Done in code (17 Dec 2026). `lib/chat-decision-intent.ts` plus `lib/chat-decision-context.test.ts`.
 
 With the playbooks now in the system prompt, detection doesn't need to inject large blocks. It just tells the model which playbook applies and helps pick risk mode. New file, for example `lib/chat-decision-intent.ts`:
 
@@ -386,7 +386,7 @@ Rules:
 
 ## Step 6: Wire into `/devchat` only
 
-**Status:** Not started
+**Status:** Decision block wired (17 Dec 2026). Production `/api/chat` does not import it. Side-by-side Dify toggle is not built.
 
 In `app/api/devchat/route.ts`:
 
